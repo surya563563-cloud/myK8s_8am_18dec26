@@ -4,7 +4,7 @@ metadata:
  name: hello-pod
 spec:
   containers:
-    -  name: first-container
-       image: nginx
-       ports:
-      - containerPort: 80
+    - name: first-container
+      image: nginx
+      ports:
+      -  containerPort: 80
