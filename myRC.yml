@@ -12,7 +12,7 @@ spec:
         app: myapp
     spec:
       containers:
-      - name: myfirst_container
+      - name: myfirstcontainer
         image: nginx
         ports:
         - containerPort: 80
