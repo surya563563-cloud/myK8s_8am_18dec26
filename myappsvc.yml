@@ -14,3 +14,4 @@ spec:
   selcector:
       app: myjavaapp
       version: 2.6.1
+      
