@@ -13,5 +13,6 @@ spec:
       nodePort: 30001   
    selector:
      app: myjavaapp   
+     
 
 
