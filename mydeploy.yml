@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: myjavaapp-deploy
+  namespace: production
   labels:
     app: myjavaapp
 spec:
@@ -14,9 +15,12 @@ spec:
       labels:
         app: myjavaapp
     spec:
+     imagePullSecrets:
+       - name: ecr-secret
      containers:
      - name: myjavaapp-container
-       image: maha4iac/myjavaapp03april26:2
+       image: 790281820597.dkr.ecr.us-east-2.amazonaws.com/myjavaapp:1 
+       imagePullPolicy: Always
        ports:
        - containerPort: 8080   
 
