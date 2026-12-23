@@ -13,9 +13,9 @@ spec:
     metadata:
       labels:
         app: myjavaapp
-  spec:
-      containers:
-        - name: myjavaapp-container
-          image: maha4iac/myjavaapp23dec2026:1
-          ports:
-            - containerPort: 8080          
+    spec:
+     containers:
+     - name: myjavaapp-container
+       image: maha4iac/myjavaapp23dec2026:1
+       ports:
+       - containerPort: 8080          
