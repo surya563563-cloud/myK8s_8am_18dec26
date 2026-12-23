@@ -16,6 +16,6 @@ spec:
     spec:
      containers:
      - name: myjavaapp-container
-       image: maha4iac/myjavaapp23dec2026:1
+       image: maha4iac/myjavaapp03april26:1
        ports:
        - containerPort: 8080          
