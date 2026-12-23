@@ -1,0 +1,21 @@
+apiversion: apps/v1
+kind: Deployment
+metadata:
+  name: myjavaapp-deploy
+  labels:
+    app: myjavaapp
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: myjavaapp
+  template:
+    metadata:
+      labels:
+        app: myjavaapp
+  spec:
+      containers:
+        - name: myjavaapp-container
+          image: maha4iac/myjavaapp23dec2026:1
+          ports:
+            - containerPort: 8080          
