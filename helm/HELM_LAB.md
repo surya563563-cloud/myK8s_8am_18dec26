@@ -1,134 +1,338 @@
-Helm Lab – turn our myjavaapp YAML into a Helm chart
-Goal: deploy the online-booking Java app with one Helm chart instead of the separate mydeploy.yml + mySVCdeploy.yml files, then upgrade it, roll it back and remove it.
+# Helm Lab - turn the myjavaapp YAML into a Helm chart
 
-You need: a running cluster (minikube, kind, or EKS) and kubectl get nodes already working.
+**Goal:** deploy the online-booking Java app with one Helm chart instead of
+applying `mydeploy.yml` and `mySVCdeploy.yml` separately, then upgrade it, roll
+it back, and remove it.
 
+**Prerequisites:** a running Kubernetes cluster (minikube, kind, or EKS),
+`kubectl` configured for that cluster, and `kubectl get nodes` working. Run
+commands from the repository root unless a step says otherwise.
+
+```text
 helm/
-├── HELM_LAB.md              <- this guide
-└── myjavaapp/               <- the chart
-    ├── Chart.yaml           chart name + version
-    ├── values.yaml          default settings
-    ├── values-dev.yaml      dev overrides   (1 pod, NodePort 30002)
-    ├── values-prod.yaml     prod overrides  (3 pods, ECR image, LoadBalancer)
+├── HELM_LAB.md
+└── myjavaapp/
+    ├── Chart.yaml
+    ├── .helmignore
+    ├── values.yaml
+    ├── values-dev.yaml
+    ├── values-prod.yaml
     └── templates/
-        ├── _helpers.tpl     reusable name + labels
-        ├── deployment.yaml  was mydeploy.yml
-        ├── service.yaml     was mySVCdeploy.yml
-        └── NOTES.txt        message printed after install
-Step 1 – Install Helm
-OS	Command
-Windows (Chocolatey)	choco install kubernetes-helm
-Linux / EC2	curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-Mac	brew install helm
-Check it:
+        ├── _helpers.tpl
+        ├── deployment.yaml
+        ├── service.yaml
+        └── NOTES.txt
+```
 
+`deployment.yaml` and `service.yaml` are Helm templates based on
+`mydeploy.yml` and `mySVCdeploy.yml`. The values files provide different
+settings to the same templates:
+
+- `values.yaml`: shared defaults.
+- `values-dev.yaml`: one replica, public image `maha4iac/myonlinebooking:2`,
+  and NodePort `30002`.
+- `values-prod.yaml`: three replicas, private ECR image and `ecr-secret` pull
+  secret, and a `LoadBalancer` Service.
+- `NOTES.txt`: prints release-specific access and verification instructions.
+
+The production values assume the ECR image is
+`992558785875.dkr.ecr.us-east-2.amazonaws.com/myonlinebooking:2`. Confirm that
+repository and tag exist in your account; change `image.repository` in
+`values-prod.yaml` if the ECR repository name differs.
+
+## 1. Install Helm
+
+### Windows with Chocolatey
+
+Open **PowerShell as Administrator**. Chocolatey must already be installed.
+Verify it, then install Helm:
+
+```powershell
+choco --version
+choco install kubernetes-helm --yes
+```
+
+To upgrade an existing Chocolatey installation:
+
+```powershell
+choco upgrade kubernetes-helm --yes
+```
+
+Open a new terminal (or run `refreshenv` if available), then verify Helm:
+
+```powershell
 helm version
-You should see version.BuildInfo{Version:"v3.x.x" ...} or "v4.x.x" – this chart works with both. Helm 3 and 4 need nothing installed inside the cluster – they use your kubeconfig, just like kubectl.
+```
 
-OS	No admin rights?
-Windows	winget install --id Helm.Helm -e --scope user (then open a new terminal)
-Step 2 – Look at the chart
-cd helm
-cat myjavaapp/values.yaml
-cat myjavaapp/templates/deployment.yaml
-Compare templates/deployment.yaml with ../mydeploy.yml. Same YAML, but the parts that change are now {{ .Values.... }}:
+If you do not have administrator rights and `winget` is available:
 
-In mydeploy.yml	In the template	Comes from
-replicas: 2	replicas: {{ .Values.replicaCount }}	values.yaml
-image: ...myjavaapp:2	image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"	values.yaml
-name: myjavaapp-deploy	name: {{ include "myjavaapp.fullname" . }}	release name + chart name
-namespace: production	(removed)	-n at install time
-Tip: to start a chart from zero you would run helm create myjavaapp, delete the sample files in templates/, and copy your own YAML in. That is how this chart was made.
+```powershell
+winget install --id Helm.Helm -e --scope user
+```
 
-Step 3 – Check the chart before installing
-helm lint ./myjavaapp
-Expect: 1 chart(s) linted, 0 chart(s) failed.
+### macOS and Linux
 
-helm template booking-dev ./myjavaapp -f myjavaapp/values-dev.yaml
-This prints the final Kubernetes YAML and installs nothing. Check that you see:
+macOS with Homebrew:
 
-kind: Deployment with replicas: 1 and image: "maha4iac/myonlinebooking:2"
-kind: Service with type: NodePort and nodePort: 30002
-Now see what prod would get – no install, just compare:
+```sh
+brew install helm
+```
 
-helm template booking-prod ./myjavaapp -f myjavaapp/values-prod.yaml
-replicas: 3, the ECR image, imagePullSecrets: ecr-secret and type: LoadBalancer, with no nodePort. Same templates, different values.
+Linux / EC2, using Helm's install script:
 
-Step 4 – Install the dev release
-helm install booking-dev ./myjavaapp -f myjavaapp/values-dev.yaml -n dev --create-namespace
-or 
-helm install booking-dev ./myjavaapp -f myjavaapp/values-prod.yaml -n dev --create-namespace
-or
-helm install booking-dev ./myjavaapp -f myjavaapp/values-dev.yaml --set service.type=LoadBalancer -n dev --create-namespace
+```sh
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+```
 
+Verify the installation:
 
-kubectl get pods -n dev -l release=booking-dev
-Helm prints the text from NOTES.txt. Now check:
+```sh
+helm version
+```
 
-helm list -n dev
-kubectl get all -n dev
-You should see release booking-dev with REVISION 1, 1 pod, and the Service booking-dev-myjavaapp on port 8080:30002.
+Helm 3 and Helm 4 use the local kubeconfig to communicate with Kubernetes;
+Helm itself does not need to be installed inside the cluster.
 
-Open the app: http://<node-ip>:30002/mahaLogin/ (find the node IP with kubectl get nodes -o wide; on minikube use minikube service booking-dev-myjavaapp -n dev --url).
+## 2. Inspect the chart
 
-On EKS with private nodes (EXTERNAL-IP is <none>), use port-forward instead and keep that terminal open:
+In PowerShell:
 
-kubectl port-forward svc/booking-dev-myjavaapp 18080:8080 -n dev
-Then open http://localhost:18080/mahaLogin/ (the root / shows the Tomcat welcome page).
+```powershell
+Get-Content .\helm\myjavaapp\values.yaml
+Get-Content .\helm\myjavaapp\templates\deployment.yaml
+```
 
-Step 5 – Upgrade (revision 2)
-Scale to 3 pods without touching any file:
+For example, the original manifest settings map to the chart as follows:
 
-helm upgrade booking-dev ./myjavaapp -f myjavaapp/values-dev.yaml --set replicaCount=3 -n dev
-kubectl get pods -n dev
-3 pods now. --set wins over the values files: values.yaml → -f file → --set (the last one wins).
+| Original manifest | Helm template/value |
+| --- | --- |
+| `replicas: 2` | `replicas: {{ .Values.replicaCount }}` |
+| Fixed image reference | `{{ .Values.image.repository }}:{{ .Values.image.tag }}` |
+| `name: myjavaapp-deploy` | `{{ include "myjavaapp.fullname" . }}` |
+| `namespace: production` | Namespace passed with `--namespace` / `-n` |
 
-Keep passing -f myjavaapp/values-dev.yaml on every upgrade. Without it, Helm goes back to the defaults in values.yaml.
+The chart is already created. To scaffold a new chart in a different
+directory, use `helm create myjavaapp`, then replace its sample templates and
+values with the application configuration. Do not run `helm create` over this
+existing chart.
 
-Step 6 – History and rollback (revision 3)
-helm history booking-dev -n dev
-helm rollback booking-dev 1 -n dev
-helm history booking-dev -n dev
-kubectl get pods -n dev
-You are back to 1 pod. The history shows 3 revisions: a rollback adds a new revision, it does not delete one.
+## 3. Lint and preview before installing
 
-Step 7 – Uninstall
-helm uninstall booking-dev -n dev
-kubectl get all -n dev
-The Deployment, pods and Service are all gone. One command removes the whole app.
+Lint the chart:
 
-Step 8 (optional, EKS only) – Prod release from ECR
-The prod values pull a private ECR image, so create the pull secret first (ECR passwords expire after 12 hours):
+```powershell
+helm lint .\helm\myjavaapp
+```
 
-kubectl create namespace production
-kubectl create secret docker-registry ecr-secret -n production  --docker-server=992558785875.dkr.ecr.us-east-2.amazonaws.com 
-  --docker-username=AWS  --docker-password=$(aws ecr get-login-password --region us-east-2)
+Expect `1 chart(s) linted, 0 chart(s) failed` (Helm may also show non-fatal
+recommendations).
 
-helm install booking-prod ./myjavaapp -f myjavaapp/values-prod.yaml -n production
+Render development manifests without installing them:
 
-kubectl get svc booking-prod-myjavaapp -n production     # wait for EXTERNAL-IP
+```powershell
+helm template booking-dev .\helm\myjavaapp --namespace dev -f .\helm\myjavaapp\values-dev.yaml
+```
 
-helm upgrade booking-prod ./myjavaapp -f myjavaapp/values-prod.yaml -n production
+Check for a Deployment with one replica and image
+`maha4iac/myonlinebooking:2`, and a NodePort Service with `nodePort: 30002`.
 
-helm uninstall booking-prod -n production
-Inspecting a release
-helm status booking-prod
-helm get values booking-prod
-helm get manifest booking-prod
-Wait until pods are Ready. With --atomic, a failed upgrade rolls back automatically.
-helm upgrade booking-prod ./myjavaapp --atomic --timeout 5m
-Package and push to an OCI registry
-Charts can live in ECR, just like images. It fits your setup: helm package ./myjavaapp then helm push myjavaapp-0.1.0.tgz oci://992558785875.dkr.ecr.us-east-2.amazonaws.com/
-helm package ./myjavaapp 
-helm push myjavaapp-0.1.0.tgz oci://992558785875.dkr.ecr.us-east-2.amazonaws.com/
-Troubleshooting
-Problem	Cause	Fix
-provided port is already allocated	Another Service already uses NodePort 30002 (or 30001)	kubectl get svc -A | grep 3000, then delete it or use --set service.nodePort=30003
-cannot re-use a name that is still in use	The release already exists	helm upgrade instead, or helm uninstall first
-Pods in ImagePullBackOff (prod)	ecr-secret missing or expired	Create it again (Step 8)
-Error: INSTALLATION FAILED: ... namespaces "dev" not found	Forgot --create-namespace	Add it, or kubectl create ns dev
-Service shows no endpoints	Selector labels do not match pod labels	Check with helm template. The chart uses the same helper for both, so this can't happen unless you edit only one side
-Homework
-Create myjavaapp/values-test.yaml with replicaCount: 2 and nodePort: 30003.
-Install it as booking-test in namespace test while booking-dev is still running.
-Run helm list -A and explain why the two releases do not clash (compare with the 30001 problem in the plain YAML files).
+Preview production too:
+
+```powershell
+helm template booking-prod .\helm\myjavaapp --namespace production -f .\helm\myjavaapp\values-prod.yaml
+```
+
+It should render three replicas, the configured ECR image,
+`imagePullSecrets: ecr-secret`, and a `LoadBalancer` Service with no fixed
+`nodePort`. Both environments use the same templates.
+
+## 4. Install the development release
+
+Check the current cluster context and nodes before installing:
+
+```powershell
+kubectl config current-context
+kubectl get nodes -o wide
+```
+
+Install the release. `--wait` waits for the Deployment to become ready and
+reports a timeout if the pods cannot start:
+
+```powershell
+helm install booking-dev .\helm\myjavaapp -f .\helm\myjavaapp\values-dev.yaml --namespace dev --create-namespace --wait --timeout 5m
+```
+
+Helm prints the message in `NOTES.txt`. Check the release and resources:
+
+```powershell
+helm list --namespace dev
+helm status booking-dev --namespace dev
+kubectl get deployment,service,pods --namespace dev -o wide
+kubectl get pods --namespace dev -l app.kubernetes.io/instance=booking-dev
+```
+
+The Service is named `booking-dev-myjavaapp`; it listens on port 8080 and
+NodePort 30002. If the node is reachable, open
+`http://<node-ip>:30002/mahaLogin/`. Find node addresses with
+`kubectl get nodes -o wide`. On minikube:
+
+```powershell
+minikube service booking-dev-myjavaapp --namespace dev --url
+```
+
+On EKS with private nodes, or when the NodePort is not reachable, use
+port-forwarding in a separate terminal and leave it running:
+
+```powershell
+kubectl port-forward service/booking-dev-myjavaapp 18080:8080 --namespace dev
+```
+
+Then open `http://localhost:18080/mahaLogin/`.
+
+## 5. Upgrade to revision 2
+
+Scale to three replicas without editing a values file:
+
+```powershell
+helm upgrade booking-dev .\helm\myjavaapp -f .\helm\myjavaapp\values-dev.yaml --set replicaCount=3 --namespace dev --wait --timeout 5m
+kubectl rollout status deployment/booking-dev-myjavaapp --namespace dev --timeout=5m
+kubectl get pods --namespace dev -l app.kubernetes.io/instance=booking-dev
+```
+
+Helm applies values in this order: chart defaults, values files, then `--set`.
+Therefore, `--set replicaCount=3` overrides `replicaCount: 1` in the dev file.
+Pass the environment values file on every upgrade to retain its image and
+Service settings.
+
+## 6. Inspect history and roll back
+
+Inspect release revisions and roll back to the initial one-replica revision:
+
+```powershell
+helm history booking-dev --namespace dev
+helm rollback booking-dev 1 --namespace dev --wait --timeout 5m
+helm history booking-dev --namespace dev
+kubectl rollout status deployment/booking-dev-myjavaapp --namespace dev --timeout=5m
+kubectl get deployment booking-dev-myjavaapp --namespace dev
+```
+
+A rollback creates a new revision; it does not erase history. After the
+upgrade and rollback above, history contains revision 1, revision 2, and a
+new rollback revision.
+
+## 7. Uninstall the development release
+
+Remove the Helm release and its managed resources:
+
+```powershell
+helm uninstall booking-dev --namespace dev
+kubectl get deployment,service,pods --namespace dev
+```
+
+The `dev` namespace remains; uninstalling a release does not remove its
+namespace.
+
+## 8. Optional: install production from ECR
+
+The production image is private. Before installing, make sure the image
+exists and create or refresh `ecr-secret` in the `production` namespace. This
+PowerShell example requires AWS CLI credentials with permission to retrieve an
+ECR login token. ECR login tokens expire after 12 hours; refresh the secret
+when needed.
+
+```powershell
+kubectl create namespace production --dry-run=client -o yaml | kubectl apply -f -
+$ecrPassword = aws ecr get-login-password --region us-east-2
+kubectl create secret docker-registry ecr-secret `
+  --namespace production `
+  --docker-server=992558785875.dkr.ecr.us-east-2.amazonaws.com `
+  --docker-username=AWS `
+  --docker-password=$ecrPassword `
+  --dry-run=client -o yaml | kubectl apply -f -
+Remove-Variable ecrPassword
+```
+
+Install or upgrade production:
+
+```powershell
+helm upgrade --install booking-prod .\helm\myjavaapp -f .\helm\myjavaapp\values-prod.yaml --namespace production --create-namespace
+```
+
+The Service type is `LoadBalancer`. On EKS, provisioning an address may take
+several minutes and requires the cluster's AWS load-balancer integration and
+network configuration.
+
+```powershell
+helm status booking-prod --namespace production
+kubectl get deployment,service,pods --namespace production -o wide
+kubectl get service booking-prod-myjavaapp --namespace production --watch
+```
+
+Inspect values and the rendered release manifest:
+
+```powershell
+helm get values booking-prod --namespace production
+helm get manifest booking-prod --namespace production
+```
+
+Upgrade production with the same values file. `--atomic` rolls back a failed
+upgrade; `--wait` waits for resources to become ready:
+
+```powershell
+helm upgrade booking-prod .\helm\myjavaapp -f .\helm\myjavaapp\values-prod.yaml --namespace production --atomic --wait --timeout 10m
+```
+
+Uninstall production when it is no longer needed:
+
+```powershell
+helm uninstall booking-prod --namespace production
+```
+
+## Troubleshooting
+
+| Symptom | Check / fix |
+| --- | --- |
+| NodePort `30002` is already allocated | Run `kubectl get services --all-namespaces`; change `service.nodePort` in `values-dev.yaml` to an unused port in the cluster's NodePort range, then upgrade. |
+| `cannot re-use a name that is still in use` | The release exists already. Use `helm upgrade` / `helm upgrade --install`, or uninstall it if it is no longer needed. |
+| Production pods show `ImagePullBackOff` | Run `kubectl describe pod`; confirm the ECR image exists and `ecr-secret` is valid in the same namespace. Refresh the secret if its token expired. |
+| Pods remain `Pending` | Check `kubectl get nodes`, `kubectl describe pod`, and namespace events for scheduling or capacity issues. |
+| Service has no endpoints | Compare Service selectors and pod labels with `kubectl get service booking-dev-myjavaapp --namespace dev -o yaml` and `kubectl get pods --namespace dev --show-labels`; inspect with `kubectl get endpoints booking-dev-myjavaapp --namespace dev`. |
+| Namespace does not exist | Add `--create-namespace` to the install command or create the namespace first. |
+
+## Optional exercise
+
+Create `helm/myjavaapp/values-test.yaml`:
+
+```yaml
+replicaCount: 2
+
+service:
+  type: NodePort
+  nodePort: 30003
+```
+
+While `booking-dev` is running, install a second release in a separate
+namespace:
+
+```powershell
+helm install booking-test .\helm\myjavaapp -f .\helm\myjavaapp\values-test.yaml --namespace test --create-namespace --wait --timeout 5m
+helm list --all-namespaces
+```
+
+The releases are isolated by namespace and use different NodePorts (`30002`
+and `30003`). Remove the exercise release when finished:
+
+```powershell
+helm uninstall booking-test --namespace test
+```
+
+## Optional: package and push the chart to ECR OCI
+
+This is separate from pushing the application image. An ECR repository named
+`myjavaapp` must exist, and the AWS identity must have permission to push.
+
+```powershell
+helm package .\helm\myjavaapp
+aws ecr get-login-password --region us-east-2 | helm registry login --username AWS --password-stdin 992558785875.dkr.ecr.us-east-2.amazonaws.com
+helm push .\myjavaapp-0.1.0.tgz oci://992558785875.dkr.ecr.us-east-2.amazonaws.com
+```
