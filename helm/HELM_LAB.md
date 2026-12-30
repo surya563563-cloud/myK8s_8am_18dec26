@@ -130,7 +130,7 @@ recommendations).
 Render development manifests without installing them:
 
 ```powershell
-helm template booking-dev .\helm\myjavaapp --namespace dev -f .\helm\myjavaapp\values-dev.yaml
+helm template booking-dev .\myjavaapp --namespace dev -f \myjavaapp\values-dev.yaml
 ```
 
 Check for a Deployment with one replica and image
@@ -139,7 +139,7 @@ Check for a Deployment with one replica and image
 Preview production too:
 
 ```powershell
-helm template booking-prod .\helm\myjavaapp --namespace production -f .\helm\myjavaapp\values-prod.yaml
+helm template booking-prod .\myjavaapp --namespace production -f \myjavaapp\values-prod.yaml
 ```
 
 It should render three replicas, the configured ECR image,
@@ -159,16 +159,16 @@ Install the release. `--wait` waits for the Deployment to become ready and
 reports a timeout if the pods cannot start:
 
 ```powershell
-helm install booking-dev .\helm\myjavaapp -f .\helm\myjavaapp\values-dev.yaml --namespace dev --create-namespace --wait --timeout 5m
+helm install booking-dev .\myjavaapp -f \myjavaapp\values-dev.yaml --namespace dev --create-namespace 
 ```
 
 Helm prints the message in `NOTES.txt`. Check the release and resources:
 
 ```powershell
-helm list --namespace dev
-helm status booking-dev --namespace dev
-kubectl get deployment,service,pods --namespace dev -o wide
-kubectl get pods --namespace dev -l app.kubernetes.io/instance=booking-dev
+helm list --n dev
+helm status booking-dev --n dev
+kubectl get deployment,service,pods --n dev -o wide
+kubectl get pods --n dev
 ```
 
 The Service is named `booking-dev-myjavaapp`; it listens on port 8080 and
@@ -184,7 +184,7 @@ On EKS with private nodes, or when the NodePort is not reachable, use
 port-forwarding in a separate terminal and leave it running:
 
 ```powershell
-kubectl port-forward service/booking-dev-myjavaapp 18080:8080 --namespace dev
+kubectl port-forward service/booking-dev-myjavaapp 18080:8080 --n dev
 ```
 
 Then open `http://localhost:18080/mahaLogin/`.
@@ -194,7 +194,7 @@ Then open `http://localhost:18080/mahaLogin/`.
 Scale to three replicas without editing a values file:
 
 ```powershell
-helm upgrade booking-dev .\helm\myjavaapp -f .\helm\myjavaapp\values-dev.yaml --set replicaCount=3 --namespace dev --wait --timeout 5m
+helm upgrade booking-dev .\myjavaapp -f .\myjavaapp\values-dev.yaml --set replicaCount=3 --namespace dev 
 kubectl rollout status deployment/booking-dev-myjavaapp --namespace dev --timeout=5m
 kubectl get pods --namespace dev -l app.kubernetes.io/instance=booking-dev
 ```
@@ -209,9 +209,9 @@ Service settings.
 Inspect release revisions and roll back to the initial one-replica revision:
 
 ```powershell
-helm history booking-dev --namespace dev
-helm rollback booking-dev 1 --namespace dev --wait --timeout 5m
-helm history booking-dev --namespace dev
+helm history booking-dev --n dev
+helm rollback booking-dev 1 --n dev
+helm history booking-dev --n dev
 kubectl rollout status deployment/booking-dev-myjavaapp --namespace dev --timeout=5m
 kubectl get deployment booking-dev-myjavaapp --namespace dev
 ```
@@ -225,7 +225,7 @@ new rollback revision.
 Remove the Helm release and its managed resources:
 
 ```powershell
-helm uninstall booking-dev --namespace dev
+helm uninstall booking-dev --n dev
 kubectl get deployment,service,pods --namespace dev
 ```
 
@@ -245,7 +245,7 @@ kubectl create namespace production --dry-run=client -o yaml | kubectl apply -f 
 $ecrPassword = aws ecr get-login-password --region us-east-2
 kubectl create secret docker-registry ecr-secret `
   --namespace production `
-  --docker-server=992558785875.dkr.ecr.us-east-2.amazonaws.com `
+  --docker-server=790281820597.dkr.ecr.us-east-2.amazonaws.com `
   --docker-username=AWS `
   --docker-password=$ecrPassword `
   --dry-run=client -o yaml | kubectl apply -f -
