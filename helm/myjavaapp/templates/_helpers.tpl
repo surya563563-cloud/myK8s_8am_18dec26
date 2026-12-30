@@ -1,4 +1,8 @@
 {{/* Name for every object: <release>-<chart>, e.g. booking-dev-myjavaapp */}}
+{{- define "myjavaapp.name" -}}
+{{- .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{- define "myjavaapp.fullname" -}}
 {{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

@@ -17,4 +17,5 @@ containerPort: 8080
 service:
   type: NodePort
   port: 8080
+  targetPort: 8080
   nodePort: 30002     # 30001 is already used by the plain YAML services in this repo
