@@ -6,7 +6,7 @@ replicaCount: 3
 
 image:
   repository: 790281820597.dkr.ecr.us-east-2.amazonaws.com/myjavaapp
-  tag: "1"
+  tag: "2"
   pullPolicy: Always
 
 imagePullSecrets:
