@@ -14,7 +14,7 @@ spec:
   source:
     repoURL: https://github.com/surya563563-cloud/myK8s_8am_18dec26.git
     targetRevision: main             # branch to watch
-    path: helm/javaapp               # folder with Chart.yaml
+    path: helm/myjavaapp            # folder with Chart.yaml
     helm:
       releaseName: booking-dev       # keeps object names booking-dev-myjavaapp
       valueFiles:

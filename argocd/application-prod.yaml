@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: myjavaapp-prod
+  name: booking-prod
   namespace: argocd
 spec:
   project: default
@@ -16,8 +16,5 @@ spec:
     server: https://kubernetes.default.svc
     namespace: production
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
